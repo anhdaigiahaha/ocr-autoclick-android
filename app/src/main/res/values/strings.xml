@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AutoClick OCR</string>
+    <string name="accessibility_service_label">AutoClick OCR - Dịch vụ chạm tự động</string>
+    <string name="accessibility_service_description">Cho phép AutoClick OCR thực hiện thao tác nhấn, nhấn giữ, vuốt tự động, chụp màn hình (Android 11+) và dừng khẩn cấp bằng nút Giảm âm lượng theo kịch bản bạn thiết lập.</string>
+
+    <string name="channel_overlay_name">Thanh công cụ nổi</string>
+    <string name="channel_overlay_desc">Hiển thị điều khiển chạy/dừng kịch bản AutoClick OCR trên màn hình</string>
+    <string name="channel_capture_name">Chụp màn hình tốc độ cao</string>
+    <string name="channel_capture_desc">Cho phép quét OCR và tìm ảnh mẫu liên tục bằng MediaProjection</string>
+
+    <string name="notif_overlay_title">AutoClick OCR đang chạy thanh nổi</string>
+    <string name="notif_overlay_text">Chạm để mở ứng dụng • Nhấn nút Giảm âm lượng để dừng khẩn cấp</string>
+    <string name="notif_capture_title">Đang chụp màn hình cho OCR</string>
+    <string name="notif_capture_text">Phục vụ nhận diện chữ (PaddleOCR) và hình ảnh mẫu (OpenCV)</string>
+
+    <string name="nav_scripts">Kịch bản</string>
+    <string name="nav_tester">Thử OCR &amp; Ảnh</string>
+    <string name="nav_settings">Nhật ký &amp; Cài đặt</string>
+</resources>
