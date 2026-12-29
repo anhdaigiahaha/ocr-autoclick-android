@@ -8,6 +8,7 @@ enum class ActionType(val labelVi: String, val shortLabelVi: String) {
     SWIPE("Vuốt màn hình", "Vuốt"),
     OCR_CLICK("Tìm chữ (OCR) rồi Click", "OCR Click"),
     WAIT_TEXT("Chờ chữ (OCR) xuất hiện", "Chờ chữ"),
+    OCR_COMPARE_PREV("So sánh chữ/giá với lần trước", "So sánh cũ"),
     IMAGE_CLICK("Tìm hình ảnh mẫu rồi Click", "Ảnh Click"),
     DELAY("Tạm nghỉ (Delay)", "Chờ"),
     PRESS_BACK("Nhấn nút Quay lại (Back)", "Back"),
@@ -97,7 +98,12 @@ data class MacroStep(
     // Offset applied to found OCR/image center (in screen pixels)
     val clickOffsetX: Int = 0,
     val clickOffsetY: Int = 0,
-    // Failure handling
+    // Compare-with-previous settings
+    val compareKey: String = "gia_1",
+    val numbersOnly: Boolean = false,
+    val onTrue: OnFailAction = OnFailAction.CONTINUE,
+    val onTrueJumpStepIndex: Int = 0,
+    // Failure handling (also used as "same as previous" branch for OCR_COMPARE_PREV)
     val onFail: OnFailAction = OnFailAction.CONTINUE,
     val jumpStepIndex: Int = 0
 ) {
@@ -109,6 +115,7 @@ data class MacroStep(
             ActionType.SWIPE -> "Vuốt (${(x * 100).toInt()}%,${(y * 100).toInt()}%) → (${(endX * 100).toInt()}%,${(endY * 100).toInt()}%)"
             ActionType.OCR_CLICK -> "OCR Click: \"$targetText\""
             ActionType.WAIT_TEXT -> "Chờ chữ: \"$targetText\""
+            ActionType.OCR_COMPARE_PREV -> "So sánh [$compareKey] với lần trước"
             ActionType.IMAGE_CLICK -> "Ảnh Click: ${templateFileName.ifBlank { "(chưa chọn)" }}"
             ActionType.DELAY -> "Nghỉ ${delayAfterMs}ms"
             ActionType.PRESS_BACK -> "Nhấn Back"

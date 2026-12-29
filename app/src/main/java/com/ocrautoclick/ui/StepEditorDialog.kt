@@ -64,6 +64,13 @@ object StepEditorDialog {
 
         val etDelayBefore = view.findViewById<TextInputEditText>(R.id.et_delay_before)
         val etDelayAfter = view.findViewById<TextInputEditText>(R.id.et_delay_after)
+        val sectionComparePrev = view.findViewById<View>(R.id.section_compare_prev)
+        val etCompareKey = view.findViewById<TextInputEditText>(R.id.et_compare_key)
+        val swNumbersOnly = view.findViewById<MaterialSwitch>(R.id.sw_numbers_only)
+        val spOnTrue = view.findViewById<Spinner>(R.id.sp_on_true)
+        val layoutTrueJump = view.findViewById<View>(R.id.layout_true_jump_index)
+        val etTrueJumpIndex = view.findViewById<TextInputEditText>(R.id.et_true_jump_index)
+        val tvOnFailLabel = view.findViewById<android.widget.TextView>(R.id.tv_on_fail_label)
         val spOnFail = view.findViewById<Spinner>(R.id.sp_on_fail)
         val layoutJump = view.findViewById<View>(R.id.layout_jump_index)
         val etJumpIndex = view.findViewById<TextInputEditText>(R.id.et_jump_index)
@@ -83,11 +90,13 @@ object StepEditorDialog {
         )
 
         val onFailOptions = OnFailAction.entries
-        spOnFail.adapter = ArrayAdapter(
+        val branchAdapter = ArrayAdapter(
             context,
             android.R.layout.simple_spinner_dropdown_item,
             onFailOptions.map { it.labelVi }
         )
+        spOnTrue.adapter = branchAdapter
+        spOnFail.adapter = branchAdapter
 
         val tplOptions = if (templates.isEmpty()) listOf("(Chưa có ảnh mẫu — dùng nút cắt trên thanh nổi)") else templates
         spTemplate.adapter = ArrayAdapter(
@@ -111,18 +120,32 @@ object StepEditorDialog {
         }
 
         fun updateVisibility(type: ActionType) {
+            val isCompare = type == ActionType.OCR_COMPARE_PREV
             sectionCoords.isVisible = type in setOf(ActionType.CLICK_POINT, ActionType.LONG_PRESS, ActionType.SWIPE)
             sectionSwipeEnd.isVisible = type == ActionType.SWIPE
             layoutDuration.isVisible = type == ActionType.SWIPE || type == ActionType.LONG_PRESS
             sectionOcr.isVisible = type == ActionType.OCR_CLICK || type == ActionType.WAIT_TEXT
             sectionImage.isVisible = type == ActionType.IMAGE_CLICK
-            sectionSearchCommon.isVisible = type in setOf(ActionType.OCR_CLICK, ActionType.WAIT_TEXT, ActionType.IMAGE_CLICK)
+            sectionComparePrev.isVisible = isCompare
+            sectionSearchCommon.isVisible = type in setOf(ActionType.OCR_CLICK, ActionType.WAIT_TEXT, ActionType.IMAGE_CLICK, ActionType.OCR_COMPARE_PREV)
+            tvOnFailLabel.text = if (isCompare) {
+                "Nếu GIỐNG giá trị lần trước (hoặc không đọc được) → làm gì?"
+            } else {
+                "Nếu bước thất bại (không tìm thấy chữ/ảnh)"
+            }
             if (type == ActionType.IMAGE_CLICK) updatePreview()
         }
 
         spType.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, v: View?, pos: Int, id: Long) {
                 updateVisibility(actionTypes[pos])
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        spOnTrue.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                layoutTrueJump.isVisible = onFailOptions[pos] == OnFailAction.JUMP_TO
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
@@ -163,6 +186,10 @@ object StepEditorDialog {
 
         etDelayBefore.setText(step.delayBeforeMs.toString())
         etDelayAfter.setText(step.delayAfterMs.toString())
+        etCompareKey.setText(step.compareKey)
+        swNumbersOnly.isChecked = step.numbersOnly
+        spOnTrue.setSelection(onFailOptions.indexOf(step.onTrue))
+        etTrueJumpIndex.setText((step.onTrueJumpStepIndex + 1).toString())
         spOnFail.setSelection(onFailOptions.indexOf(step.onFail))
         etJumpIndex.setText((step.jumpStepIndex + 1).toString())
 
@@ -209,6 +236,10 @@ object StepEditorDialog {
                     matchThreshold = ((etMatchThreshold.text.toString().toFloatOrNull() ?: 80f) / 100f).coerceIn(0.2f, 1f),
                     multiScale = swMultiScale.isChecked,
                     searchRegion = roi,
+                    compareKey = etCompareKey.text.toString().trim().ifBlank { "gia_1" },
+                    numbersOnly = swNumbersOnly.isChecked,
+                    onTrue = onFailOptions[spOnTrue.selectedItemPosition],
+                    onTrueJumpStepIndex = ((etTrueJumpIndex.text.toString().toIntOrNull() ?: 1) - 1).coerceAtLeast(0),
                     onFail = onFailOptions[spOnFail.selectedItemPosition],
                     jumpStepIndex = ((etJumpIndex.text.toString().toIntOrNull() ?: 1) - 1).coerceAtLeast(0)
                 )

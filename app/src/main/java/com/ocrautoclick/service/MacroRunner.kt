@@ -51,6 +51,7 @@ interface MacroExecutionDriver {
     fun pressBack(): Boolean
     fun pressHome(): Boolean
     suspend fun findTextOnScreen(step: MacroStep): OcrBox?
+    suspend fun readTextInRegion(step: MacroStep): String? = null
     suspend fun findTemplateOnScreen(step: MacroStep): ImageMatchResult?
     fun randomOffsetPx(): Int
     fun pollIntervalMs(): Long
@@ -67,6 +68,7 @@ class MacroRunner(
 ) {
     private var job: Job? = null
     private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.US)
+    private val memoryValues = mutableMapOf<String, String>()
 
     private val _state = MutableStateFlow(RunnerState())
     val state: StateFlow<RunnerState> = _state.asStateFlow()
@@ -130,6 +132,7 @@ class MacroRunner(
         val steps = script.steps
         val maxLoops = script.loopCount
         var loop = 0
+        memoryValues.clear()
 
         log("Bắt đầu kịch bản: \"${script.name}\" (${steps.count { it.enabled }} bước, lặp=${if (maxLoops == 0) "vô hạn" else maxLoops})")
         _state.value = RunnerState(
@@ -165,6 +168,52 @@ class MacroRunner(
                     if (step.delayBeforeMs > 0) {
                         delay(step.delayBeforeMs)
                         waitIfPaused()
+                    }
+
+                    if (step.type == ActionType.OCR_COMPARE_PREV) {
+                        val raw = driver.readTextInRegion(step)
+                        if (raw.isNullOrBlank()) {
+                            log("B${idx + 1} [${step.compareKey}] Không đọc được chữ/số trong vùng chọn", "WARN")
+                            val action = step.onFail
+                            when (action) {
+                                OnFailAction.STOP -> { aborted = true; break }
+                                OnFailAction.SKIP_NEXT -> { idx += 2; continue }
+                                OnFailAction.JUMP_TO -> { idx = step.jumpStepIndex.coerceIn(0, steps.size - 1); continue }
+                                OnFailAction.CONTINUE -> {}
+                            }
+                        } else {
+                            val currentVal = if (step.numbersOnly) {
+                                raw.filter { it.isDigit() }
+                            } else {
+                                TextMatcher.normalizeFuzzy(raw, caseSensitive = step.caseSensitive)
+                            }
+                            val key = step.compareKey.ifBlank { "default" }
+                            val prev = memoryValues[key]
+                            memoryValues[key] = currentVal
+
+                            if (prev == null) {
+                                log("B${idx + 1} [$key] Lưu giá trị ban đầu: \"$currentVal\" (gốc: \"$raw\")")
+                            } else if (currentVal != prev) {
+                                log("B${idx + 1} [$key] KHÁC lần trước: \"$prev\" → \"$currentVal\"")
+                                when (step.onTrue) {
+                                    OnFailAction.STOP -> { aborted = true; break }
+                                    OnFailAction.SKIP_NEXT -> { idx += 2; continue }
+                                    OnFailAction.JUMP_TO -> { idx = step.onTrueJumpStepIndex.coerceIn(0, steps.size - 1); continue }
+                                    OnFailAction.CONTINUE -> {}
+                                }
+                            } else {
+                                log("B${idx + 1} [$key] GIỐNG lần trước: \"$currentVal\"")
+                                when (step.onFail) {
+                                    OnFailAction.STOP -> { aborted = true; break }
+                                    OnFailAction.SKIP_NEXT -> { idx += 2; continue }
+                                    OnFailAction.JUMP_TO -> { idx = step.jumpStepIndex.coerceIn(0, steps.size - 1); continue }
+                                    OnFailAction.CONTINUE -> {}
+                                }
+                            }
+                        }
+                        if (step.delayAfterMs > 0) delay(step.delayAfterMs)
+                        idx++
+                        continue
                     }
 
                     val ok = executeStep(step, idx, driver)
@@ -300,6 +349,8 @@ class MacroRunner(
                 true
             }
 
+            ActionType.OCR_COMPARE_PREV -> true
+
             ActionType.IMAGE_CLICK -> {
                 val found = pollUntil(step.timeoutMs, driver.pollIntervalMs()) {
                     waitIfPaused()
@@ -362,6 +413,21 @@ class MacroRunner(
                     caseSensitive = step.caseSensitive,
                     minConfidence = step.minConfidence
                 )
+            } finally {
+                bmp.recycle()
+            }
+        }
+
+        override suspend fun readTextInRegion(step: MacroStep): String? {
+            val engine = ocrEngine ?: return null
+            val bmp = captureCleanScreenshot() ?: return null
+            return try {
+                val res = engine.recognize(bmp, step.searchRegion)
+                res.boxes
+                    .filter { it.confidence >= step.minConfidence }
+                    .joinToString(" ") { it.text }
+                    .trim()
+                    .ifBlank { null }
             } finally {
                 bmp.recycle()
             }

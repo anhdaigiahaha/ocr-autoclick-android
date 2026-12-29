@@ -78,6 +78,10 @@ object ScriptJsonCodec {
         }
         put("clickOffsetX", step.clickOffsetX)
         put("clickOffsetY", step.clickOffsetY)
+        put("compareKey", step.compareKey)
+        put("numbersOnly", step.numbersOnly)
+        put("onTrue", step.onTrue.name)
+        put("onTrueJumpStepIndex", step.onTrueJumpStepIndex)
         put("onFail", step.onFail.name)
         put("jumpStepIndex", step.jumpStepIndex)
     }
@@ -95,6 +99,7 @@ object ScriptJsonCodec {
 
         val type = enumOrDefault(obj.optString("type"), ActionType.CLICK_POINT)
         val matchMode = enumOrDefault(obj.optString("matchMode"), TextMatchMode.FUZZY_NO_DIACRITICS)
+        val onTrue = enumOrDefault(obj.optString("onTrue"), OnFailAction.CONTINUE)
         val onFail = enumOrDefault(obj.optString("onFail"), OnFailAction.CONTINUE)
 
         return MacroStep(
@@ -121,6 +126,10 @@ object ScriptJsonCodec {
             searchRegion = region,
             clickOffsetX = obj.optInt("clickOffsetX", 0),
             clickOffsetY = obj.optInt("clickOffsetY", 0),
+            compareKey = obj.optString("compareKey", "gia_1").ifBlank { "gia_1" },
+            numbersOnly = obj.optBoolean("numbersOnly", false),
+            onTrue = onTrue,
+            onTrueJumpStepIndex = obj.optInt("onTrueJumpStepIndex", 0).coerceAtLeast(0),
             onFail = onFail,
             jumpStepIndex = obj.optInt("jumpStepIndex", 0).coerceAtLeast(0)
         )
